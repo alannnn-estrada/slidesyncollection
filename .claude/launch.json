@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "presentation-app",
+      "runtimeExecutable": "C:\\Users\\alanj\\Programacion\\rivers-one-project\\presentation-app\\dev.bat",
+      "runtimeArgs": [],
+      "port": 3000
+    }
+  ]
+}
