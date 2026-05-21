@@ -8,11 +8,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 gsap.registerPlugin(ScrollTrigger)
 
 export default function LandingHero() {
-  const heroRef = useRef<HTMLDivElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const subRef = useRef<HTMLParagraphElement>(null)
-  const ctaRef = useRef<HTMLDivElement>(null)
+  const heroRef    = useRef<HTMLDivElement>(null)
+  const titleRef   = useRef<HTMLHeadingElement>(null)
+  const subRef     = useRef<HTMLParagraphElement>(null)
+  const ctaRef     = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
+  const origin     = typeof window !== 'undefined' ? window.location.origin : 'localhost:3000'
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -104,7 +105,7 @@ export default function LandingHero() {
               <span className="w-3 h-3 rounded-full bg-green-500/60" />
             </div>
             <div className="flex-1 mx-4 h-5 rounded-md text-xs flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--muted)' }}>
-              slidesync.app/s/ABC123
+              {`${origin}/s/ABC123`}
             </div>
           </div>
           {/* Fake content */}

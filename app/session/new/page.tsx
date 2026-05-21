@@ -14,6 +14,7 @@ export default function NewSessionPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [isPublic, setIsPublic] = useState(true)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -27,6 +28,7 @@ export default function NewSessionPage() {
     const formData = new FormData()
     formData.append('title', title)
     formData.append('file', file)
+    formData.append('is_public', String(isPublic))
 
     const res = await fetch('/api/sessions', { method: 'POST', body: formData })
     const json = await res.json()
@@ -116,6 +118,38 @@ export default function NewSessionPage() {
               className="hidden"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
+          </div>
+
+          {/* Privacy toggle */}
+          <div
+            className={cn(
+              'flex items-start gap-3 rounded-2xl p-4 cursor-pointer transition-colors border',
+              isPublic
+                ? 'bg-white/4 border-white/9 hover:border-white/20'
+                : 'bg-red-500/6 border-red-500/25 hover:border-red-500/40'
+            )}
+            onClick={() => setIsPublic(v => !v)}
+          >
+            <span className="text-xl mt-0.5">{isPublic ? '🌐' : '🔐'}</span>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-[#f1f5f9]">
+                {isPublic ? 'Sesión pública' : 'Sesión privada'}
+              </p>
+              <p className="text-xs text-[#94a3b8] leading-relaxed mt-0.5">
+                {isPublic
+                  ? 'Cualquiera con el código QR puede entrar.'
+                  : 'Se generará una contraseña de 8 caracteres. Solo quien la tenga puede unirse.'}
+              </p>
+            </div>
+            <div className={cn(
+              'w-10 h-6 rounded-full relative transition-colors shrink-0 mt-0.5',
+              isPublic ? 'bg-white/15' : 'bg-red-500/70'
+            )}>
+              <span className={cn(
+                'absolute top-1 w-4 h-4 rounded-full bg-white transition-all',
+                isPublic ? 'left-1' : 'left-5'
+              )} />
+            </div>
           </div>
 
           {/* Formats info */}

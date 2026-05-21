@@ -24,33 +24,56 @@ export function buildIframeContent(content: string): string {
  * `</body>` because the lookahead requires "no < until end of string".
  * Fix: use lastIndexOf instead.
  */
+/**
+ * Encode Reveal.js 2D position to a single integer.
+ * Supports up to 999 vertical sub-slides per horizontal section.
+ */
+export function encodeSlide(h: number, v = 0) { return h * 1000 + v }
+export function decodeSlide(encoded: number) {
+  return { h: Math.floor(encoded / 1000), v: encoded % 1000 }
+}
+
 export function injectRevealBridge(html: string): string {
   if (html.includes('__ssb')) return html   // already injected
 
   const bridge = `<script>
 (function(){
   if(window.__ssb)return;window.__ssb=true;
-  var pending=-1,ready=false;
+  var pending=null,ready=false;
   window.addEventListener('message',function(e){
     if(!e.data)return;
+    // Explicit 2-D goto: {h, v} or legacy flat {index} encoded as h*1000+v
     if(e.data.type==='slidesync-goto'){
-      if(ready){try{Reveal.slide(e.data.index,0,0);}catch(x){}}
-      else{pending=e.data.index;}
+      var h,v;
+      if(typeof e.data.h!=='undefined'){h=e.data.h;v=e.data.v||0;}
+      else{h=Math.floor(e.data.index/1000);v=e.data.index%1000;}
+      if(ready){try{Reveal.slide(h,v,0);}catch(x){}}
+      else{pending={h:h,v:v};}
     }
+    // Logical next / prev — Reveal handles 2-D traversal
+    if(e.data.type==='slidesync-next'){if(ready){try{Reveal.next();}catch(x){}}}
+    if(e.data.type==='slidesync-prev'){if(ready){try{Reveal.prev();}catch(x){}}}
   });
+  function countTotal(){
+    try{
+      if(typeof Reveal.getTotalSlides==='function') return Reveal.getTotalSlides();
+      var hs=Reveal.getHorizontalSlides?Reveal.getHorizontalSlides():[];
+      var n=0;
+      for(var i=0;i<hs.length;i++){
+        var vs=hs[i].querySelectorAll(':scope > section');
+        n+=vs.length>0?vs.length:1;
+      }
+      return n||1;
+    }catch(x){return 1;}
+  }
   function onReady(){
     ready=true;
-    var h=1;
-    try{
-      h=(typeof Reveal.getHorizontalSlides==='function'&&Reveal.getHorizontalSlides().length)||
-        (typeof Reveal.getTotalSlides==='function'&&Reveal.getTotalSlides())||1;
-    }catch(x){}
-    window.parent.postMessage({type:'slidesync-ready',total:h},'*');
-    if(pending>=0){try{Reveal.slide(pending,0,0);}catch(x){}}
+    var total=countTotal();
+    window.parent.postMessage({type:'slidesync-ready',total:total},'*');
+    if(pending){try{Reveal.slide(pending.h,pending.v,0);}catch(x){}}
   }
   function init(){
     if(typeof Reveal==='undefined'){setTimeout(init,100);return;}
-    // Disable ALL user navigation — slides only change via postMessage from parent
     try{Reveal.configure({
       hash:false,history:false,
       keyboard:false,touch:false,controls:false,
@@ -59,7 +82,13 @@ export function injectRevealBridge(html: string): string {
     if(typeof Reveal.isReady==='function'&&Reveal.isReady()){onReady();}
     else{Reveal.on('ready',onReady);}
     Reveal.on('slidechanged',function(ev){
-      try{window.parent.postMessage({type:'slidesync-changed',index:ev.indexh},'*');}catch(x){}
+      var h=ev.indexh||0,v=ev.indexv||0;
+      try{window.parent.postMessage({
+        type:'slidesync-changed',
+        h:h, v:v,
+        encoded:h*1000+v,
+        total:countTotal()
+      },'*');}catch(x){}
     });
   }
   init();

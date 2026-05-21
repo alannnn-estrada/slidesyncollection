@@ -12,6 +12,9 @@ export type Database = {
           status: 'waiting' | 'live' | 'ended'
           current_slide: number
           total_slides: number
+          confetti_slide: number | null
+          is_public: boolean
+          join_password: string | null
           created_at: string
         }
         Insert: {
@@ -21,12 +24,18 @@ export type Database = {
           status?: 'waiting' | 'live' | 'ended'
           current_slide?: number
           total_slides?: number
+          confetti_slide?: number | null
+          is_public?: boolean
+          join_password?: string | null
         }
         Update: {
           title?: string
           status?: 'waiting' | 'live' | 'ended'
           current_slide?: number
           total_slides?: number
+          confetti_slide?: number | null
+          is_public?: boolean
+          join_password?: string | null
         }
         Relationships: []
       }
@@ -36,14 +45,17 @@ export type Database = {
           session_id: string
           slide_index: number
           content: string
+          notes: string | null
         }
         Insert: {
           session_id: string
           slide_index: number
           content: string
+          notes?: string | null
         }
         Update: {
           content?: string
+          notes?: string | null
         }
         Relationships: []
       }

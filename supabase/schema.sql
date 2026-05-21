@@ -82,3 +82,10 @@ CREATE POLICY "host_write" ON polls FOR ALL USING (
 
 -- poll_votes: anyone inserts/reads
 CREATE POLICY "anyone_all" ON poll_votes FOR ALL USING (true);
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS confetti_slide int;
+
+ALTER TABLE slides ADD COLUMN IF NOT EXISTS notes text;
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS is_public boolean DEFAULT true;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS join_password text;

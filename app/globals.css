@@ -281,3 +281,13 @@ label.field-label {
   to   { opacity: 1; transform: translateY(0); }
 }
 .page-enter { animation: fade-up 0.3s ease both; }
+
+/* ── Cat loader ── */
+@keyframes cat-bounce {
+  from { transform: translateY(0px) rotate(-8deg) scale(1); }
+  to   { transform: translateY(-16px) rotate(8deg) scale(1.12); }
+}
+.cat-bounce-anim {
+  animation: cat-bounce 0.65s ease-in-out infinite alternate;
+  display: inline-block;
+}

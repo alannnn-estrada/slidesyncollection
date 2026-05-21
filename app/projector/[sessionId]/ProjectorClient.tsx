@@ -6,8 +6,10 @@ import { useSlideSync } from '@/hooks/useSlideSync'
 import { useReactions } from '@/hooks/useReactions'
 import { fireReaction } from '@/components/shared/ReactionOverlay'
 import ReactionOverlay from '@/components/shared/ReactionOverlay'
-import { buildIframeContent, injectRevealBridge } from '@/lib/presentation'
+import ConfettiOverlay from '@/components/shared/ConfettiOverlay'
+import { buildIframeContent, injectRevealBridge, decodeSlide } from '@/lib/presentation'
 import { createClient } from '@/lib/supabase/client'
+import QRDisplay from '@/components/host/QRDisplay'
 
 interface Props {
   session: Session
@@ -20,6 +22,7 @@ export default function ProjectorClient({ session, slides }: Props) {
   const [revealTotal, setRevealTotal] = useState<number | null>(null)
   const [showControls, setShowControls] = useState(true)
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [liveStatus, setLiveStatus] = useState(session.status)
 
   const isReveal = slides.length === 1 && (slides[0]?.content?.includes('reveal.js') ?? false)
   const totalCount = (isReveal && revealTotal !== null) ? revealTotal : (isReveal ? session.total_slides : slides.length)
@@ -30,6 +33,7 @@ export default function ProjectorClient({ session, slides }: Props) {
   // ── Reactions ──────────────────────────────────────────────────────────────
   const [reactionsVisible, setReactionsVisible] = useState(true)
   const reactionsEnabledRef = useRef(true)
+  const [confettiActive, setConfettiActive] = useState(false)
 
   const handleRemoteReaction = useCallback((emoji: string) => {
     if (reactionsEnabledRef.current) fireReaction(emoji, session.id)
@@ -43,9 +47,30 @@ export default function ProjectorClient({ session, slides }: Props) {
         reactionsEnabledRef.current = msg.payload.enabled
         setReactionsVisible(msg.payload.enabled)
       })
+      .on('broadcast', { event: 'confetti' }, () => {
+        setConfettiActive(true)
+      })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [session.id])
+
+  // Session status subscription — shows waiting screen before host starts
+  useEffect(() => {
+    const supabase = createClient()
+    const ch = supabase.channel(`proj-session:${session.id}`)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${session.id}`,
+      }, (payload: { new: { status: string } }) => {
+        setLiveStatus(payload.new.status as Session['status'])
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [session.id])
+
+  // Auto-confetti when session ends
+  useEffect(() => {
+    if (liveStatus === 'ended') setConfettiActive(true)
+  }, [liveStatus])
 
   const slideForDisplay = isReveal ? slides[0] : slides[Math.min(currentSlide, slides.length - 1)]
   // Always inject the bridge for Reveal — fixes existing sessions stored without it
@@ -53,22 +78,22 @@ export default function ProjectorClient({ session, slides }: Props) {
     ? injectRevealBridge(slideForDisplay.content)
     : slideForDisplay ? buildIframeContent(slideForDisplay.content) : undefined
 
-  // Forward slide changes to Reveal.js iframe
+  // Forward slide changes to Reveal.js iframe using decoded {h,v}
   useEffect(() => {
     if (!isReveal) return
-    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', index: currentSlide }, '*')
+    const { h, v } = decodeSlide(currentSlide)
+    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h, v }, '*')
   }, [currentSlide, isReveal])
 
-  // Listen for slidesync-ready from iframe (sets accurate total)
+  // Listen for slidesync-ready
   useEffect(() => {
     if (!isReveal) return
     function handleMessage(e: MessageEvent) {
       if (e.source !== iframeRef.current?.contentWindow) return
       if (e.data?.type === 'slidesync-ready') {
         setRevealTotal(e.data.total)
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: 'slidesync-goto', index: currentSlideRef.current }, '*'
-        )
+        const { h, v } = decodeSlide(currentSlideRef.current)
+        ;(e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
       }
     }
     window.addEventListener('message', handleMessage)
@@ -91,6 +116,21 @@ export default function ProjectorClient({ session, slides }: Props) {
     document.documentElement.requestFullscreen?.().catch(() => {})
   }, [])
 
+  // Waiting screen — shown before host starts (great for projectors while students join)
+  if (liveStatus === 'waiting') {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center gap-8 bg-[#07070f]"
+           style={{ background: 'radial-gradient(ellipse at center, #0d0d2a 0%, #07070f 70%)' }}>
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-white/30 text-sm uppercase tracking-widest font-semibold">Únete a la sesión</p>
+          <h1 className="text-3xl font-bold text-white/90 text-center px-8">{session.title}</h1>
+        </div>
+        <QRDisplay code={session.code} size="lg" hideModal />
+        <p className="text-white/25 text-sm animate-pulse">Esperando que la presentación inicie…</p>
+      </div>
+    )
+  }
+
   return (
     <div
       className="fixed inset-0 bg-black cursor-none hover:cursor-default"
@@ -98,6 +138,7 @@ export default function ProjectorClient({ session, slides }: Props) {
       onTouchStart={resetControlsTimer}
     >
       {reactionsVisible && <ReactionOverlay sessionId={session.id} />}
+      <ConfettiOverlay active={confettiActive} onDone={() => setConfettiActive(false)} />
       {iframeSrcDoc ? (
         <>
           <iframe
@@ -108,8 +149,6 @@ export default function ProjectorClient({ session, slides }: Props) {
             sandbox="allow-scripts allow-forms allow-popups"
             title={`Slide ${currentSlide + 1}`}
           />
-          {/* Pointer blocker — prevents any direct Reveal interaction */}
-          <div className="absolute inset-0 z-10" style={{ pointerEvents: 'all' }} />
         </>
       ) : (
         <div className="absolute inset-0 flex items-center justify-center text-white/30 text-lg">

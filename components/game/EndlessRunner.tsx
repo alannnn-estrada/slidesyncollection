@@ -506,12 +506,15 @@ export default function EndlessRunner() {
         }
       }
 
-      // Collision detection
+      // Collision detection — use visual X position so lane-change animation
+      // doesn't cause false positives mid-slide.
       for (const obs of s.obstacles) {
         if (obs.z < OBS_HIT_Z) continue
-        if (obs.lane !== s.lane) continue
+        const obsScreenX = zToScreenX(obs.lane, obs.z)
+        const sc = zToScale(obs.z)
+        if (Math.abs(s.laneX - obsScreenX) > CHAR_W * 0.42 + 12 * sc) continue
         // If jumping and low obstacle, pass over
-        if (obs.type === 1 && s.jumpY > 18) continue
+        if (obs.type === 1 && s.jumpY > 20) continue
         // Hit!
         s.running = false
         s.dead = true

@@ -8,19 +8,34 @@ import { usePoll } from '@/hooks/usePoll'
 import { useGuest } from '@/hooks/useGuest'
 import { fireReaction } from '@/components/shared/ReactionOverlay'
 import ReactionOverlay from '@/components/shared/ReactionOverlay'
+import ConfettiOverlay from '@/components/shared/ConfettiOverlay'
 import ReactionBar from '@/components/guest/ReactionBar'
 import PollVote from '@/components/guest/PollVote'
 import WaitingRoom from '@/components/guest/WaitingRoom'
+import PasswordGate from '@/components/guest/PasswordGate'
 import EndlessRunner from '@/components/game/EndlessRunner'
+import CatCatcher from '@/components/game/CatCatcher'
+import CatJump from '@/components/game/CatJump'
+import CatLoader from '@/components/shared/CatLoader'
+import CatGraduate from '@/components/shared/CatGraduate'
 import { createClient } from '@/lib/supabase/client'
-import { buildIframeContent, injectRevealBridge } from '@/lib/presentation'
+import { buildIframeContent, injectRevealBridge, decodeSlide } from '@/lib/presentation'
 
 interface Props { session: Session; slides: Slide[] }
 
 export default function GuestClient({ session, slides }: Props) {
+  // Password gate — skip if session is public or already validated this browser session
+  const [passwordOk, setPasswordOk] = useState(() => {
+    if (session.is_public) return true
+    try { return sessionStorage.getItem(`pwd_ok_${session.id}`) === '1' } catch { return false }
+  })
+
   const [liveStatus, setLiveStatus] = useState(session.status)
   const [showGame, setShowGame] = useState(false)
+  const [activeGame, setActiveGame] = useState<'runner' | 'catcher' | 'jump' | null>(null)
   const [votedPolls, setVotedPolls] = useState<Set<string>>(new Set())
+  const [confettiActive, setConfettiActive] = useState(false)
+  const [isOffline, setIsOffline] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement>(null)
 
   const { guest, loading: guestLoading } = useGuest(session.id)
@@ -56,34 +71,81 @@ export default function GuestClient({ session, slides }: Props) {
     return () => { supabase.removeChannel(channel) }
   }, [session.id])
 
-  // Forward currentSlide to Reveal.js iframe
+  // Confetti broadcast subscription
+  useEffect(() => {
+    const supabase = createClient()
+    const ch = supabase.channel(`reactions-ctrl:${session.id}`)
+      .on('broadcast', { event: 'confetti' }, () => {
+        setConfettiActive(true)
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [session.id])
+
+  // Auto-confetti when session ends
+  useEffect(() => {
+    if (liveStatus === 'ended') setConfettiActive(true)
+  }, [liveStatus])
+
+  // Offline detection
+  useEffect(() => {
+    function onOffline() { setIsOffline(true) }
+    function onOnline()  { setIsOffline(false) }
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online',  onOnline)
+    return () => {
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online',  onOnline)
+    }
+  }, [])
+
+  // Cache slides to localStorage for offline use
+  useEffect(() => {
+    if (slides.length === 0) return
+    try {
+      localStorage.setItem(
+        `slides_cache_${session.id}`,
+        JSON.stringify({ slides, savedAt: Date.now() }),
+      )
+    } catch { /* storage quota exceeded — ignore */ }
+  }, [slides, session.id])
+
+  // Forward currentSlide to Reveal.js iframe using decoded {h,v}
   useEffect(() => {
     if (!isReveal) return
-    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', index: currentSlide }, '*')
+    const { h, v } = decodeSlide(currentSlide)
+    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h, v }, '*')
   }, [currentSlide, isReveal])
 
-  // Handle slidesync-ready from either iframe
+  // Handle messages from Reveal iframe
   useEffect(() => {
     if (!isReveal) return
     function handleMessage(e: MessageEvent) {
-      if (e.data?.type !== 'slidesync-ready') return
-      const isMain = e.source === iframeRef.current?.contentWindow
-      if (isMain) {
+      if (e.source !== iframeRef.current?.contentWindow) return
+      if (e.data?.type === 'slidesync-ready') {
         setRevealTotal(e.data.total)
-        ;(e.source as Window).postMessage({ type: 'slidesync-goto', index: currentSlideRef.current }, '*')
+        const { h, v } = decodeSlide(currentSlideRef.current)
+        ;(e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
       }
     }
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
   }, [isReveal])
 
+  if (!passwordOk) {
+    return (
+      <PasswordGate
+        sessionId={session.id}
+        sessionTitle={session.title}
+        onSuccess={() => setPasswordOk(true)}
+      />
+    )
+  }
+
   if (guestLoading) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-          <div className="spinner spinner-lg" />
-          <p style={{ fontSize: 14, color: 'var(--text-2)' }}>Conectando…</p>
-        </div>
+        <CatLoader label="Conectando…" size="lg" />
       </div>
     )
   }
@@ -95,10 +157,10 @@ export default function GuestClient({ session, slides }: Props) {
   if (liveStatus === 'ended') {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
-        <div>
-          <div style={{ fontSize: 52, marginBottom: 16 }}>🎓</div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Sesión terminada</h1>
-          <p style={{ color: 'var(--text-2)' }}>Gracias por participar.</p>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <CatGraduate />
+          <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 4 }}>¡Sesión terminada!</h1>
+          <p style={{ color: 'var(--text-2)', fontSize: 14 }}>Gracias por participar. 🎓</p>
         </div>
       </div>
     )
@@ -107,6 +169,19 @@ export default function GuestClient({ session, slides }: Props) {
   return (
     <div className={`guest-root ${showGame ? 'split' : ''}`}>
       <ReactionOverlay sessionId={session.id} />
+      <ConfettiOverlay active={confettiActive} onDone={() => setConfettiActive(false)} />
+
+      {/* Offline banner */}
+      {isOffline && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000,
+          background: 'rgba(234,88,12,0.92)', color: '#fff',
+          fontSize: 12, fontWeight: 600, textAlign: 'center',
+          padding: '6px 16px', backdropFilter: 'blur(4px)',
+        }}>
+          📡 Sin conexión — mostrando último estado guardado
+        </div>
+      )}
 
       {/* Slide panel */}
       <div className="guest-slide-panel">
@@ -163,26 +238,66 @@ export default function GuestClient({ session, slides }: Props) {
         <div className="guest-game-panel">
           <div className="game-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>🎮 Runner</span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>
+                {activeGame === 'runner'  ? '🏃 Runner'
+                 : activeGame === 'catcher' ? '🐟 Pesca'
+                 : activeGame === 'jump'    ? '⬆ Salto'
+                 : '🎮 Juegos'}
+              </span>
               <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-2)' }}>
                 {currentSlide + 1}/{totalCount}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {activeGame && (
+                <button
+                  onClick={() => setActiveGame(null)}
+                  className="btn btn-ghost btn-sm"
+                  style={{ padding: '4px 10px', fontSize: 11 }}
+                >
+                  ← Cambiar
+                </button>
+              )}
               {guest && <ReactionBar sessionId={session.id} guestId={guest.id} compact />}
               <button
-                onClick={() => setShowGame(false)}
+                onClick={() => { setShowGame(false); setActiveGame(null) }}
                 className="btn btn-ghost btn-sm"
                 style={{ padding: '4px 10px' }}
               >
-                ✕ Volver
+                ✕
               </button>
             </div>
           </div>
 
-          <div className="game-canvas-wrap">
-            <EndlessRunner />
-          </div>
+          {activeGame === null ? (
+            /* ── Game picker ── */
+            <div className="game-picker">
+              {([
+                { id: 'runner',  emoji: '🏃', label: 'Runner',  desc: 'Esquiva obstáculos en 3 carriles' },
+                { id: 'catcher', emoji: '🐟', label: 'Pesca',   desc: 'Atrapa items que caen del cielo'  },
+                { id: 'jump',    emoji: '⬆',  label: 'Salto',   desc: 'Sube lo más alto posible'         },
+              ] as const).map(g => (
+                <button
+                  key={g.id}
+                  className="game-pick-card"
+                  onClick={() => setActiveGame(g.id)}
+                >
+                  <span className="game-pick-emoji">{g.emoji}</span>
+                  <div className="game-pick-info">
+                    <span className="game-pick-name">{g.label}</span>
+                    <span className="game-pick-desc">{g.desc}</span>
+                  </div>
+                  <span className="game-pick-arrow">▶</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="game-canvas-wrap">
+              {activeGame === 'runner'  && <EndlessRunner />}
+              {activeGame === 'catcher' && <CatCatcher />}
+              {activeGame === 'jump'    && <CatJump />}
+            </div>
+          )}
         </div>
       )}
 
@@ -256,6 +371,38 @@ export default function GuestClient({ session, slides }: Props) {
           justify-content: center;
           padding: 8px;
         }
+        /* Game picker cards */
+        .game-picker {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 12px;
+          padding: 20px 16px;
+        }
+        .game-pick-card {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 14px 16px;
+          border-radius: 12px;
+          border: 1px solid rgba(124,58,237,0.25);
+          background: rgba(124,58,237,0.07);
+          cursor: pointer;
+          text-align: left;
+          transition: background 0.15s, border-color 0.15s, transform 0.1s;
+          color: var(--text);
+        }
+        .game-pick-card:hover {
+          background: rgba(124,58,237,0.16);
+          border-color: rgba(124,58,237,0.5);
+          transform: translateX(2px);
+        }
+        .game-pick-emoji { font-size: 28px; line-height: 1; flex-shrink: 0; }
+        .game-pick-info { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+        .game-pick-name { font-size: 14px; font-weight: 700; color: #e2e8f0; }
+        .game-pick-desc { font-size: 11px; color: var(--text-2); }
+        .game-pick-arrow { font-size: 12px; color: rgba(168,85,247,0.6); flex-shrink: 0; }
         /* Mobile: stack vertically */
         @media (max-width: 640px) {
           .guest-root { flex-direction: column; }

@@ -11,6 +11,13 @@ function generateCode(): string {
   return code
 }
 
+function generatePassword(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const arr = new Uint8Array(8)
+  crypto.getRandomValues(arr)
+  return Array.from(arr, b => chars[b % chars.length]).join('')
+}
+
 function isRevealJS(html: string): boolean {
   return isRevealPresentation(html)
 }
@@ -78,6 +85,7 @@ export async function POST(req: NextRequest) {
   const formData = await req.formData()
   const rawTitle = formData.get('title')
   const file = formData.get('file')
+  const isPublicRaw = formData.get('is_public')
 
   if (typeof rawTitle !== 'string' || !rawTitle.trim())
     return NextResponse.json({ error: 'Title required' }, { status: 400 })
@@ -87,6 +95,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'File too large (max 5 MB)' }, { status: 413 })
 
   const title = sanitizeTitle(rawTitle)
+  const isPublic = isPublicRaw !== 'false'   // default public
+  const joinPassword = isPublic ? null : generatePassword()
+
   const html = await file.text()
   const { contents, isReveal } = parseSlides(html)
   const totalSlides = isReveal ? countRevealSlides(html) : contents.length
@@ -100,7 +111,7 @@ export async function POST(req: NextRequest) {
 
   const { data: session, error: sessionError } = await supabase
     .from('sessions')
-    .insert({ host_id: user.id, title, code, total_slides: totalSlides })
+    .insert({ host_id: user.id, title, code, total_slides: totalSlides, is_public: isPublic, join_password: joinPassword })
     .select()
     .single()
 
