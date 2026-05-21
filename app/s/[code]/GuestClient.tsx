@@ -36,7 +36,9 @@ export default function GuestClient({ session, slides }: Props) {
   const [votedPolls, setVotedPolls] = useState<Set<string>>(new Set())
   const [confettiActive, setConfettiActive] = useState(false)
   const [isOffline, setIsOffline] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const guestRootRef = useRef<HTMLDivElement>(null)
 
   const { guest, loading: guestLoading } = useGuest(session.id)
   const { currentSlide } = useSlideSync(session.id, session.current_slide)
@@ -97,6 +99,15 @@ export default function GuestClient({ session, slides }: Props) {
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('online',  onOnline)
     }
+  }, [])
+
+  // Track fullscreen state for guest root
+  useEffect(() => {
+    function onFsChange() {
+      setIsFullscreen(document.fullscreenElement === guestRootRef.current)
+    }
+    window.addEventListener('fullscreenchange', onFsChange)
+    return () => window.removeEventListener('fullscreenchange', onFsChange)
   }, [])
 
   // Cache slides to localStorage for offline use
@@ -167,7 +178,7 @@ export default function GuestClient({ session, slides }: Props) {
   }
 
   return (
-    <div className={`guest-root ${showGame ? 'split' : ''}`}>
+    <div ref={guestRootRef} className={`guest-root ${showGame ? 'split' : ''}`}>
       <ReactionOverlay sessionId={session.id} />
       <ConfettiOverlay active={confettiActive} onDone={() => setConfettiActive(false)} />
 
@@ -228,7 +239,20 @@ export default function GuestClient({ session, slides }: Props) {
                 🎮 Jugar
               </button>
             </div>
-            {guest && <ReactionBar sessionId={session.id} guestId={guest.id} />}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {guest && <ReactionBar sessionId={session.id} guestId={guest.id} />}
+              <button
+                onClick={() => {
+                  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+                  else guestRootRef.current?.requestFullscreen?.().catch(() => {})
+                }}
+                className="btn btn-ghost btn-sm"
+                title="Alternar pantalla completa"
+                style={{ padding: '6px 10px' }}
+              >
+                ⛶
+              </button>
+            </div>
           </div>
         )}
       </div>
