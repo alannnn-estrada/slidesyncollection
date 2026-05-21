@@ -93,7 +93,7 @@ export default function ProjectorClient({ session, slides }: Props) {
       if (e.data?.type === 'slidesync-ready') {
         setRevealTotal(e.data.total)
         const { h, v } = decodeSlide(currentSlideRef.current)
-        ;(e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
+          ; (e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
       }
     }
     window.addEventListener('message', handleMessage)
@@ -113,14 +113,14 @@ export default function ProjectorClient({ session, slides }: Props) {
   }, [])
 
   useEffect(() => {
-    document.documentElement.requestFullscreen?.().catch(() => {})
+    document.documentElement.requestFullscreen?.().catch(() => { })
   }, [])
 
   // Waiting screen — shown before host starts (great for projectors while students join)
   if (liveStatus === 'waiting') {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center gap-8 bg-[#07070f]"
-           style={{ background: 'radial-gradient(ellipse at center, #0d0d2a 0%, #07070f 70%)' }}>
+        style={{ background: 'radial-gradient(ellipse at center, #0d0d2a 0%, #07070f 70%)' }}>
         <div className="flex flex-col items-center gap-2">
           <p className="text-white/30 text-sm uppercase tracking-widest font-semibold">Únete a la sesión</p>
           <h1 className="text-3xl font-bold text-white/90 text-center px-8">{session.title}</h1>
@@ -167,13 +167,13 @@ export default function ProjectorClient({ session, slides }: Props) {
       >
         <div className="flex items-center gap-4">
           <span className="text-white/90 text-sm font-semibold">{session.title}</span>
-          <span className="text-white/50 text-xs font-mono">{currentSlide + 1} / {totalCount}</span>
+          <span className="text-white/50 text-xs font-mono">{(isReveal ? decodeSlide(currentSlide).h : currentSlide) + 1} / {totalCount}</span>
         </div>
         <button
           className="bg-white/10 hover:bg-white/20 border border-white/20 rounded-lg text-white text-lg w-10 h-10 flex items-center justify-center cursor-pointer"
           onClick={() => {
-            if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-            else document.documentElement.requestFullscreen?.().catch(() => {})
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => { })
+            else document.documentElement.requestFullscreen?.().catch(() => { })
           }}
           title="Alternar pantalla completa"
         >

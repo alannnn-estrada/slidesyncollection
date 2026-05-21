@@ -37,6 +37,7 @@ export default function GuestClient({ session, slides }: Props) {
   const [confettiActive, setConfettiActive] = useState(false)
   const [isOffline, setIsOffline] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const guestRootRef = useRef<HTMLDivElement>(null)
 
@@ -99,6 +100,16 @@ export default function GuestClient({ session, slides }: Props) {
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('online', onOnline)
     }
+  }, [])
+
+  // Track mobile breakpoint for responsive rendering
+  useEffect(() => {
+    function onResize() {
+      try { setIsMobile(window.matchMedia('(max-width: 640px)').matches) } catch { setIsMobile(false) }
+    }
+    onResize()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
   }, [])
 
   // Track fullscreen state for guest root
@@ -226,10 +237,11 @@ export default function GuestClient({ session, slides }: Props) {
 
         {/* Bottom bar (only shown in full-slide mode) */}
         {!showGame && (
-          <div className="guest-bar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)' }}>
-                {currentSlide + 1}/{totalCount}
+          <div className="guest-bar" style={{ zIndex: 1000, position: 'relative' }}>
+            {/* Left controls: always show play button; hide slide counter on small screens */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+              <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)', display: isMobile ? 'none' : 'inline' }}>
+                {(isReveal ? decodeSlide(currentSlide).h : currentSlide) + 1}/{totalCount}
               </span>
               <button
                 onClick={() => setShowGame(true)}
@@ -239,19 +251,37 @@ export default function GuestClient({ session, slides }: Props) {
                 🎮 Jugar
               </button>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {guest && <ReactionBar sessionId={session.id} guestId={guest.id} />}
-              <button
-                onClick={() => {
-                  if (document.fullscreenElement) document.exitFullscreen().catch(() => { })
-                  else guestRootRef.current?.requestFullscreen?.().catch(() => { })
-                }}
-                className="btn btn-ghost btn-sm"
-                title="Alternar pantalla completa"
-                style={{ padding: '6px 10px' }}
-              >
-                ⛶
-              </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, alignSelf: 'flex-end' }}>
+              {guest && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    overflowX: 'auto',
+                    WebkitOverflowScrolling: 'touch',
+                    gap: 6,
+                    maxWidth: isMobile ? 'calc(100% - 56px)' : 'calc(100% - 120px)',
+                    flexShrink: 1,
+                  }}
+                >
+                  <ReactionBar sessionId={session.id} guestId={guest.id} compact={isMobile} />
+                </div>
+              )}
+
+              <div style={{ flexShrink: 0 }}>
+                <button
+                  onClick={() => {
+                    if (document.fullscreenElement) document.exitFullscreen().catch(() => { })
+                    else guestRootRef.current?.requestFullscreen?.().catch(() => { })
+                  }}
+                  className="btn btn-ghost btn-sm"
+                  title="Alternar pantalla completa"
+                  style={{ padding: isMobile ? '6px' : '6px 10px', fontSize: isMobile ? 16 : undefined, minWidth: 44 }}
+                >
+                  ⛶
+                </button>
+              </div>
             </div>
           </div>
         )}
