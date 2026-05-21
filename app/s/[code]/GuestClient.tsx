@@ -43,9 +43,9 @@ export default function GuestClient({ session, slides }: Props) {
 
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
-      guestRootRef.current?.requestFullscreen().catch(() => {})
+      guestRootRef.current?.requestFullscreen().catch(() => { })
     } else {
-      document.exitFullscreen().catch(() => {})
+      document.exitFullscreen().catch(() => { })
     }
   }
 

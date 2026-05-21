@@ -33,7 +33,7 @@ async function generateSessionPassword(): Promise<string> {
 
 export default function HostClient({ session, slides, initialPolls }: Props) {
   const [sessionStatus, setSessionStatus] = useState(session.status)
-  const [isPublic, setIsPublic]         = useState(session.is_public ?? true)
+  const [isPublic, setIsPublic] = useState(session.is_public ?? true)
   const [joinPassword, setJoinPassword] = useState(session.join_password ?? null)
   const [regenerating, setRegenerating] = useState(false)
   const [polls, setPolls] = useState(initialPolls)
@@ -259,9 +259,9 @@ export default function HostClient({ session, slides, initialPolls }: Props) {
 
   function toggleFullscreen() {
     if (isFullscreen) {
-      document.exitFullscreen().catch(() => {})
+      document.exitFullscreen().catch(() => { })
     } else {
-      slideAreaRef.current?.requestFullscreen().catch(() => {})
+      slideAreaRef.current?.requestFullscreen().catch(() => { })
     }
   }
 
