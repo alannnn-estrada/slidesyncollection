@@ -92,12 +92,12 @@ export default function GuestClient({ session, slides }: Props) {
   // Offline detection
   useEffect(() => {
     function onOffline() { setIsOffline(true) }
-    function onOnline()  { setIsOffline(false) }
+    function onOnline() { setIsOffline(false) }
     window.addEventListener('offline', onOffline)
-    window.addEventListener('online',  onOnline)
+    window.addEventListener('online', onOnline)
     return () => {
       window.removeEventListener('offline', onOffline)
-      window.removeEventListener('online',  onOnline)
+      window.removeEventListener('online', onOnline)
     }
   }, [])
 
@@ -136,7 +136,7 @@ export default function GuestClient({ session, slides }: Props) {
       if (e.data?.type === 'slidesync-ready') {
         setRevealTotal(e.data.total)
         const { h, v } = decodeSlide(currentSlideRef.current)
-        ;(e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
+          ; (e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
       }
     }
     window.addEventListener('message', handleMessage)
@@ -243,8 +243,8 @@ export default function GuestClient({ session, slides }: Props) {
               {guest && <ReactionBar sessionId={session.id} guestId={guest.id} />}
               <button
                 onClick={() => {
-                  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-                  else guestRootRef.current?.requestFullscreen?.().catch(() => {})
+                  if (document.fullscreenElement) document.exitFullscreen().catch(() => { })
+                  else guestRootRef.current?.requestFullscreen?.().catch(() => { })
                 }}
                 className="btn btn-ghost btn-sm"
                 title="Alternar pantalla completa"
@@ -263,10 +263,10 @@ export default function GuestClient({ session, slides }: Props) {
           <div className="game-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 13, fontWeight: 600 }}>
-                {activeGame === 'runner'  ? '🏃 Runner'
-                 : activeGame === 'catcher' ? '🐟 Pesca'
-                 : activeGame === 'jump'    ? '⬆ Salto'
-                 : '🎮 Juegos'}
+                {activeGame === 'runner' ? '🏃 Runner'
+                  : activeGame === 'catcher' ? '🐟 Pesca'
+                    : activeGame === 'jump' ? '⬆ Salto'
+                      : '🎮 Juegos'}
               </span>
               <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-2)' }}>
                 {currentSlide + 1}/{totalCount}
@@ -297,9 +297,9 @@ export default function GuestClient({ session, slides }: Props) {
             /* ── Game picker ── */
             <div className="game-picker">
               {([
-                { id: 'runner',  emoji: '🏃', label: 'Runner',  desc: 'Esquiva obstáculos en 3 carriles' },
-                { id: 'catcher', emoji: '🐟', label: 'Pesca',   desc: 'Atrapa items que caen del cielo'  },
-                { id: 'jump',    emoji: '⬆',  label: 'Salto',   desc: 'Sube lo más alto posible'         },
+                { id: 'runner', emoji: '🏃', label: 'Runner', desc: 'Esquiva obstáculos en 3 carriles' },
+                { id: 'catcher', emoji: '🐟', label: 'Pesca', desc: 'Atrapa items que caen del cielo' },
+                { id: 'jump', emoji: '⬆', label: 'Salto', desc: 'Sube lo más alto posible' },
               ] as const).map(g => (
                 <button
                   key={g.id}
@@ -317,9 +317,9 @@ export default function GuestClient({ session, slides }: Props) {
             </div>
           ) : (
             <div className="game-canvas-wrap">
-              {activeGame === 'runner'  && <EndlessRunner />}
+              {activeGame === 'runner' && <EndlessRunner />}
               {activeGame === 'catcher' && <CatCatcher />}
-              {activeGame === 'jump'    && <CatJump />}
+              {activeGame === 'jump' && <CatJump />}
             </div>
           )}
         </div>
