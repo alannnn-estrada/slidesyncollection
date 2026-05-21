@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-export function useSlideSync(sessionId: string, initialSlide = 0) {
+interface SlideSyncOptions {
+  onStatusChange?: (status: string) => void
+}
+
+export function useSlideSync(sessionId: string, initialSlide = 0, options?: SlideSyncOptions) {
   const [currentSlide, setCurrentSlide] = useState(initialSlide)
+  const onStatusChangeRef = useRef(options?.onStatusChange)
+  useEffect(() => { onStatusChangeRef.current = options?.onStatusChange }, [options?.onStatusChange])
 
   useEffect(() => {
     const supabase = createClient()
@@ -19,6 +25,7 @@ export function useSlideSync(sessionId: string, initialSlide = 0) {
         (payload) => {
           const next = payload.new as { current_slide: number; status: string }
           setCurrentSlide(next.current_slide)
+          onStatusChangeRef.current?.(next.status)
         }
       )
       .subscribe()

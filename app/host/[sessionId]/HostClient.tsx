@@ -116,12 +116,12 @@ export default function HostClient({ session, slides, initialPolls }: Props) {
       if (d?.type === 'slidesync-ready') {
         if (d.total) setRevealTotal(d.total)
         const pos = revealPosRef.current
-        iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h: pos.h, v: pos.v }, '*')
+        iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h: pos.h, v: pos.v, f: pos.f }, '*')
       }
       if (d?.type === 'slidesync-changed') {
-        const { h, v, encoded, total } = d as { h: number; v: number; encoded: number; total?: number }
+        const { h, v, f, encoded, total } = d as { h: number; v: number; f?: number; encoded: number; total?: number }
         if (total) setRevealTotal(total)
-        setRevealPos({ h, v })
+        setRevealPos({ h, v, f: f ?? -1 })
         setCurrentSlide(encoded)
         maybeFireConfetti(h + 1)
         // Persist to DB so guests sync
@@ -454,7 +454,7 @@ export default function HostClient({ session, slides, initialPolls }: Props) {
               variant="ghost"
               size="icon"
               onClick={() => isReveal
-                ? iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h: 0, v: 0 }, '*')
+                ? iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h: 0, v: 0, f: -1 }, '*')
                 : goToSlide(0)}
               disabled={!isReveal && currentSlide === 0}
               title="Volver al inicio"
@@ -487,7 +487,7 @@ export default function HostClient({ session, slides, initialPolls }: Props) {
                       const n = parseInt(slideInputVal, 10)
                       if (!isNaN(n) && n >= 1 && n <= totalCount) {
                         if (isReveal) {
-                          iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h: n - 1, v: 0 }, '*')
+                          iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h: n - 1, v: 0, f: -1 }, '*')
                         } else {
                           void goToSlide(n - 1)
                         }

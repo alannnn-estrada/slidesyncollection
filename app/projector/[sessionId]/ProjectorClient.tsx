@@ -27,7 +27,9 @@ export default function ProjectorClient({ session, slides }: Props) {
   const isReveal = slides.length === 1 && (slides[0]?.content?.includes('reveal.js') ?? false)
   const totalCount = (isReveal && revealTotal !== null) ? revealTotal : (isReveal ? session.total_slides : slides.length)
 
-  const { currentSlide } = useSlideSync(session.id, session.current_slide)
+  const { currentSlide } = useSlideSync(session.id, session.current_slide, {
+    onStatusChange: (status) => setLiveStatus(status as Session['status']),
+  })
   useEffect(() => { currentSlideRef.current = currentSlide }, [currentSlide])
 
   // ── Reactions ──────────────────────────────────────────────────────────────
@@ -54,19 +56,6 @@ export default function ProjectorClient({ session, slides }: Props) {
     return () => { supabase.removeChannel(ch) }
   }, [session.id])
 
-  // Session status subscription — shows waiting screen before host starts
-  useEffect(() => {
-    const supabase = createClient()
-    const ch = supabase.channel(`proj-session:${session.id}`)
-      .on('postgres_changes', {
-        event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${session.id}`,
-      }, (payload: { new: { status: string } }) => {
-        setLiveStatus(payload.new.status as Session['status'])
-      })
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
-  }, [session.id])
-
   // Auto-confetti when session ends
   useEffect(() => {
     if (liveStatus === 'ended') setConfettiActive(true)
@@ -78,11 +67,11 @@ export default function ProjectorClient({ session, slides }: Props) {
     ? injectRevealBridge(slideForDisplay.content)
     : slideForDisplay ? buildIframeContent(slideForDisplay.content) : undefined
 
-  // Forward slide changes to Reveal.js iframe using decoded {h,v}
+  // Forward slide changes to Reveal.js iframe using decoded {h,v,f}
   useEffect(() => {
     if (!isReveal) return
-    const { h, v } = decodeSlide(currentSlide)
-    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h, v }, '*')
+    const { h, v, f } = decodeSlide(currentSlide)
+    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h, v, f }, '*')
   }, [currentSlide, isReveal])
 
   // Listen for slidesync-ready
@@ -92,8 +81,8 @@ export default function ProjectorClient({ session, slides }: Props) {
       if (e.source !== iframeRef.current?.contentWindow) return
       if (e.data?.type === 'slidesync-ready') {
         setRevealTotal(e.data.total)
-        const { h, v } = decodeSlide(currentSlideRef.current)
-          ; (e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
+        const { h, v, f } = decodeSlide(currentSlideRef.current)
+          ; (e.source as Window).postMessage({ type: 'slidesync-goto', h, v, f }, '*')
       }
     }
     window.addEventListener('message', handleMessage)

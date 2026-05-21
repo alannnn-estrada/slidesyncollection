@@ -41,8 +41,24 @@ export default function GuestClient({ session, slides }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const guestRootRef = useRef<HTMLDivElement>(null)
 
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      guestRootRef.current?.requestFullscreen().catch(() => {})
+    } else {
+      document.exitFullscreen().catch(() => {})
+    }
+  }
+
+  useEffect(() => {
+    function onFsChange() { setIsFullscreen(!!document.fullscreenElement) }
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
+
   const { guest, loading: guestLoading } = useGuest(session.id)
-  const { currentSlide } = useSlideSync(session.id, session.current_slide)
+  const { currentSlide } = useSlideSync(session.id, session.current_slide, {
+    onStatusChange: (status) => setLiveStatus(status as Session['status']),
+  })
   const currentSlideRef = useRef(currentSlide)
   useEffect(() => { currentSlideRef.current = currentSlide }, [currentSlide])
   const { activePoll } = usePoll(session.id)
@@ -60,19 +76,6 @@ export default function GuestClient({ session, slides }: Props) {
     fireReaction(emoji, session.id)
   }, [session.id])
   useReactions(session.id, handleRemoteReaction)
-
-  // Listen for session status changes
-  useEffect(() => {
-    const supabase = createClient()
-    const channel = supabase.channel(`status:${session.id}`)
-      .on('postgres_changes', {
-        event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${session.id}`,
-      }, (payload: { new: { status: string } }) => {
-        setLiveStatus(payload.new.status as Session['status'])
-      })
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [session.id])
 
   // Confetti broadcast subscription
   useEffect(() => {
@@ -135,8 +138,8 @@ export default function GuestClient({ session, slides }: Props) {
   // Forward currentSlide to Reveal.js iframe using decoded {h,v}
   useEffect(() => {
     if (!isReveal) return
-    const { h, v } = decodeSlide(currentSlide)
-    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h, v }, '*')
+    const { h, v, f } = decodeSlide(currentSlide)
+    iframeRef.current?.contentWindow?.postMessage({ type: 'slidesync-goto', h, v, f }, '*')
   }, [currentSlide, isReveal])
 
   // Handle messages from Reveal iframe
@@ -146,8 +149,8 @@ export default function GuestClient({ session, slides }: Props) {
       if (e.source !== iframeRef.current?.contentWindow) return
       if (e.data?.type === 'slidesync-ready') {
         setRevealTotal(e.data.total)
-        const { h, v } = decodeSlide(currentSlideRef.current)
-          ; (e.source as Window).postMessage({ type: 'slidesync-goto', h, v }, '*')
+        const { h, v, f } = decodeSlide(currentSlideRef.current)
+          ; (e.source as Window).postMessage({ type: 'slidesync-goto', h, v, f }, '*')
       }
     }
     window.addEventListener('message', handleMessage)
@@ -258,11 +261,10 @@ export default function GuestClient({ session, slides }: Props) {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    overflowX: 'auto',
-                    WebkitOverflowScrolling: 'touch',
                     gap: 6,
-                    maxWidth: isMobile ? 'calc(100% - 56px)' : 'calc(100% - 120px)',
-                    flexShrink: 1,
+                    ...(isMobile
+                      ? { overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: 'calc(100vw - 80px)', flexShrink: 1 }
+                      : { flexShrink: 0 }),
                   }}
                 >
                   <ReactionBar sessionId={session.id} guestId={guest.id} compact={isMobile} />
