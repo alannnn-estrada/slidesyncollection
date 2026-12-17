@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SlideSyncollection
 
-## Getting Started
+Presentaciones en vivo para clase: el docente navega las diapositivas y cada alumno las ve en su celular al instante.
 
-First, run the development server:
+**Demo:** https://slidesyncollection.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Funciones
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Sincronización en tiempo real con Supabase Realtime
+- Encuestas por diapositiva con resultados en vivo
+- Reacciones flotantes y confeti programado
+- Alumnos sin registro: entran con QR o código de 6 letras
+- Sesiones privadas con contraseña, notas del orador y modo proyector
+- Tres minijuegos para mantener la atención
+- Acepta presentaciones Reveal.js o HTML con separadores
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js, React, TypeScript, Tailwind CSS, Supabase (Postgres con RLS y Realtime), GSAP y Zod.
 
-## Learn More
+## Desarrollo local
 
-To learn more about Next.js, take a look at the following resources:
+1. Crea un proyecto en Supabase y ejecuta `supabase/schema.sql`.
+2. Crea `.env.local`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. Instala y arranca:
 
-## Deploy on Vercel
+   ```sh
+   npm install
+   npm run dev
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Licencia
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT](LICENSE)
